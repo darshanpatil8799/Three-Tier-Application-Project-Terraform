@@ -1,14 +1,16 @@
-# ---------- Presentation tier ASG (public subnets, spread across AZs) ----------
 resource "aws_autoscaling_group" "web" {
-  name                = "${var.project_name}-web-asg"
+  name                = "${local.name_prefix}-web-asg"
   min_size            = var.web_min_size
-  desired_capacity    = var.web_desired_capacity
   max_size            = var.web_max_size
+  desired_capacity    = var.web_desired_capacity
   vpc_zone_identifier = aws_subnet.public[*].id
-  target_group_arns   = [aws_lb_target_group.web.arn]
 
+  target_group_arns         = [aws_lb_target_group.web.arn]
   health_check_type         = "ELB"
-  health_check_grace_period = 120
+  health_check_grace_period = 300
+
+  # Website files and bucket read permission must exist before instances boot
+  depends_on = [aws_s3_object.site, aws_iam_role_policy.web_site_read]
 
   launch_template {
     id      = aws_launch_template.web.id
@@ -17,6 +19,7 @@ resource "aws_autoscaling_group" "web" {
 
   instance_refresh {
     strategy = "Rolling"
+
     preferences {
       min_healthy_percentage = 50
     }
@@ -24,22 +27,36 @@ resource "aws_autoscaling_group" "web" {
 
   tag {
     key                 = "Name"
-    value               = "${var.project_name}-web"
+    value               = "${local.name_prefix}-web"
     propagate_at_launch = true
   }
 }
 
-# ---------- Application tier ASG (private subnets, spread across AZs) ----------
-resource "aws_autoscaling_group" "app" {
-  name                = "${var.project_name}-app-asg"
-  min_size            = var.app_min_size
-  desired_capacity    = var.app_desired_capacity
-  max_size            = var.app_max_size
-  vpc_zone_identifier = aws_subnet.app[*].id
-  target_group_arns   = [aws_lb_target_group.app.arn]
+# Scale out/in to keep average CPU around 50%
+resource "aws_autoscaling_policy" "web_cpu" {
+  name                   = "${local.name_prefix}-web-cpu-target"
+  autoscaling_group_name = aws_autoscaling_group.web.name
+  policy_type            = "TargetTrackingScaling"
 
+  target_tracking_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ASGAverageCPUUtilization"
+    }
+
+    target_value = 50
+  }
+}
+
+resource "aws_autoscaling_group" "app" {
+  name                = "${local.name_prefix}-app-asg"
+  min_size            = var.app_min_size
+  max_size            = var.app_max_size
+  desired_capacity    = var.app_desired_capacity
+  vpc_zone_identifier = aws_subnet.app[*].id
+
+  target_group_arns         = [aws_lb_target_group.app.arn]
   health_check_type         = "ELB"
-  health_check_grace_period = 180
+  health_check_grace_period = 300
 
   launch_template {
     id      = aws_launch_template.app.id
@@ -48,6 +65,7 @@ resource "aws_autoscaling_group" "app" {
 
   instance_refresh {
     strategy = "Rolling"
+
     preferences {
       min_healthy_percentage = 50
     }
@@ -55,30 +73,14 @@ resource "aws_autoscaling_group" "app" {
 
   tag {
     key                 = "Name"
-    value               = "${var.project_name}-app"
+    value               = "${local.name_prefix}-app"
     propagate_at_launch = true
   }
-
-  # Instances need outbound internet (package install) before they can pass health checks
-  depends_on = [aws_nat_gateway.main, aws_route_table_association.app]
 }
 
-# ---------- Target-tracking scaling: keep average CPU near 50% ----------
-resource "aws_autoscaling_policy" "web_cpu" {
-  name                   = "${var.project_name}-web-cpu-target"
-  autoscaling_group_name = aws_autoscaling_group.web.name
-  policy_type            = "TargetTrackingScaling"
-
-  target_tracking_configuration {
-    predefined_metric_specification {
-      predefined_metric_type = "ASGAverageCPUUtilization"
-    }
-    target_value = 50
-  }
-}
-
+# Scale out/in to keep average CPU around 50%
 resource "aws_autoscaling_policy" "app_cpu" {
-  name                   = "${var.project_name}-app-cpu-target"
+  name                   = "${local.name_prefix}-app-cpu-target"
   autoscaling_group_name = aws_autoscaling_group.app.name
   policy_type            = "TargetTrackingScaling"
 
@@ -86,6 +88,7 @@ resource "aws_autoscaling_policy" "app_cpu" {
     predefined_metric_specification {
       predefined_metric_type = "ASGAverageCPUUtilization"
     }
+
     target_value = 50
   }
 }

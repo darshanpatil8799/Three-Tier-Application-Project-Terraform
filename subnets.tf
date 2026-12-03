@@ -1,4 +1,4 @@
-# ---------- Public subnets (Presentation tier + public ALB + NAT gateways) ----------
+# Public subnets - Web tier, ALB, NAT gateways
 resource "aws_subnet" "public" {
   count = length(var.public_subnet_cidrs)
 
@@ -8,12 +8,12 @@ resource "aws_subnet" "public" {
   map_public_ip_on_launch = true
 
   tags = {
-    Name = "${var.project_name}-public-${count.index + 1}"
-    Tier = "presentation"
+    Name = "${local.name_prefix}-public-${count.index + 1}"
+    Tier = "web"
   }
 }
 
-# ---------- Private subnets (Application tier + internal ALB) ----------
+# Private subnets - App tier
 resource "aws_subnet" "app" {
   count = length(var.app_subnet_cidrs)
 
@@ -23,12 +23,12 @@ resource "aws_subnet" "app" {
   map_public_ip_on_launch = false
 
   tags = {
-    Name = "${var.project_name}-private-app-${count.index + 1}"
-    Tier = "application"
+    Name = "${local.name_prefix}-app-private-${count.index + 1}"
+    Tier = "app"
   }
 }
 
-# ---------- Private subnets (Database tier) ----------
+# Private subnets - DB tier
 resource "aws_subnet" "db" {
   count = length(var.db_subnet_cidrs)
 
@@ -38,7 +38,7 @@ resource "aws_subnet" "db" {
   map_public_ip_on_launch = false
 
   tags = {
-    Name = "${var.project_name}-private-db-${count.index + 1}"
-    Tier = "database"
+    Name = "${local.name_prefix}-db-private-${count.index + 1}"
+    Tier = "db"
   }
 }

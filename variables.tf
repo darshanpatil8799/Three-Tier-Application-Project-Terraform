@@ -1,77 +1,76 @@
-# ---------------- General ----------------
+############################################
+# General
+############################################
+
 variable "aws_region" {
   description = "AWS region to deploy into"
   type        = string
-  default     = "us-east-1"
-}
-
-variable "aws_profile" {
-  description = "Named AWS CLI profile to use (null = default credential chain)"
-  type        = string
-  default     = null
+  default     = "us-east-2"
 }
 
 variable "project_name" {
-  description = "Prefix for resource names (keep it short: ALB/target-group names max 32 chars)"
+  description = "Project name used as a prefix for resource names (keep it short, ALB names max 32 chars)"
   type        = string
   default     = "three-tier"
 }
 
 variable "environment" {
-  description = "Environment tag"
+  description = "Environment name (dev, test, prod)"
   type        = string
   default     = "dev"
 }
 
-# ---------------- Network ----------------
+############################################
+# Networking
+############################################
+
 variable "vpc_cidr" {
-  type    = string
-  default = "10.0.0.0/16"
+  description = "CIDR block of the VPC"
+  type        = string
+  default     = "10.0.0.0/16"
 }
 
-# One entry per AZ. All three lists must have the same length (2 = two AZs).
 variable "public_subnet_cidrs" {
-  description = "Public subnets (presentation tier)"
+  description = "Public subnets (Web tier + ALB + NAT), one per AZ"
   type        = list(string)
   default     = ["10.0.1.0/24", "10.0.2.0/24"]
 }
 
 variable "app_subnet_cidrs" {
-  description = "Private subnets (application tier)"
+  description = "Private subnets for the App tier, one per AZ (same count as public subnets)"
   type        = list(string)
   default     = ["10.0.11.0/24", "10.0.12.0/24"]
 }
 
 variable "db_subnet_cidrs" {
-  description = "Private subnets (database tier)"
+  description = "Private subnets for the DB tier, one per AZ (same count as public subnets)"
   type        = list(string)
   default     = ["10.0.21.0/24", "10.0.22.0/24"]
 }
 
-# ---------------- Compute ----------------
+############################################
+# Compute (Web + App tiers)
+############################################
+
 variable "instance_type" {
-  type    = string
-  default = "t3.micro"
+  description = "EC2 instance type for web and app tiers"
+  type        = string
+  default     = "t3.micro"
 }
 
 variable "key_name" {
-  description = "Existing EC2 key pair name for SSH (null = no key pair)"
-  type        = string
-  default     = null
-}
-
-variable "ssh_allowed_cidr" {
-  description = "Your public IP as CIDR, e.g. 203.0.113.10/32. Empty string = no SSH rule at all."
+  description = "Existing EC2 key pair name (leave empty to launch without a key and use Session Manager)"
   type        = string
   default     = ""
 }
 
-variable "web_min_size" {
-  type    = number
-  default = 2
+variable "ssh_cidr" {
+  description = "CIDR allowed to SSH into the web tier (use your own IP/32)"
+  type        = string
+  default     = "13.184.237.187/32"
 }
 
-variable "web_desired_capacity" {
+variable "web_min_size" {
   type    = number
   default = 2
 }
@@ -81,12 +80,12 @@ variable "web_max_size" {
   default = 4
 }
 
-variable "app_min_size" {
+variable "web_desired_capacity" {
   type    = number
   default = 2
 }
 
-variable "app_desired_capacity" {
+variable "app_min_size" {
   type    = number
   default = 2
 }
@@ -96,17 +95,30 @@ variable "app_max_size" {
   default = 4
 }
 
-# ---------------- Load balancer ----------------
-variable "certificate_arn" {
-  description = "ACM certificate ARN. If set: HTTPS listener on 443 + HTTP->HTTPS redirect. If empty: HTTP only."
-  type        = string
-  default     = ""
+variable "app_desired_capacity" {
+  type    = number
+  default = 2
 }
 
-# ---------------- Database ----------------
-variable "db_engine_version" {
+variable "app_port" {
+  description = "Port the app tier listens on"
+  type        = number
+  default     = 8080
+}
+
+############################################
+# Database
+############################################
+
+variable "db_name" {
   type    = string
-  default = "8.0"
+  default = "appdb"
+}
+
+variable "db_username" {
+  description = "Master username (the password is generated and stored in AWS Secrets Manager)"
+  type        = string
+  default     = "admin"
 }
 
 variable "db_instance_class" {
@@ -120,29 +132,28 @@ variable "db_allocated_storage" {
   default     = 20
 }
 
-variable "db_name" {
-  type    = string
-  default = "appdb"
-}
-
-variable "db_username" {
-  type    = string
-  default = "admin"
+variable "db_engine_version" {
+  description = "MySQL engine version"
+  type        = string
+  default     = "8.0"
 }
 
 variable "db_multi_az" {
-  description = "Standby replica in another AZ (high availability)"
+  description = "Create a standby DB in another AZ (high availability)"
   type        = bool
   default     = true
 }
 
-variable "db_skip_final_snapshot" {
-  description = "true = no snapshot on destroy (fine for labs). Set false for real data."
-  type        = bool
-  default     = true
+variable "db_backup_retention" {
+  description = "Days to keep automated backups (set 1 on free-tier accounts)"
+  type        = number
+  default     = 1
 }
 
-variable "db_deletion_protection" {
-  type    = bool
-  default = false
+############################################
+# Locals
+############################################
+
+locals {
+  name_prefix = "${var.project_name}-${var.environment}"
 }

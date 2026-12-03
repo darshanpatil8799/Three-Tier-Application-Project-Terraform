@@ -1,6 +1,6 @@
-# ---------- Application tier: outbound internet via the NAT gateway in the same AZ ----------
-resource "aws_route_table" "app" {
-  count  = length(aws_subnet.app)
+# App tier: one private route table per AZ, 0.0.0.0/0 -> NAT in the same AZ
+resource "aws_route_table" "app_private" {
+  count  = length(var.app_subnet_cidrs)
   vpc_id = aws_vpc.main.id
 
   route {
@@ -9,29 +9,29 @@ resource "aws_route_table" "app" {
   }
 
   tags = {
-    Name = "${var.project_name}-private-app-rt-${count.index + 1}"
+    Name = "${local.name_prefix}-app-private-rt-${count.index + 1}"
   }
 }
 
-resource "aws_route_table_association" "app" {
+resource "aws_route_table_association" "app_private" {
   count = length(aws_subnet.app)
 
   subnet_id      = aws_subnet.app[count.index].id
-  route_table_id = aws_route_table.app[count.index].id
+  route_table_id = aws_route_table.app_private[count.index].id
 }
 
-# ---------- Database tier: fully isolated (local VPC traffic only, no internet route) ----------
-resource "aws_route_table" "db" {
+# DB tier: fully isolated route table (no route to the internet)
+resource "aws_route_table" "db_private" {
   vpc_id = aws_vpc.main.id
 
   tags = {
-    Name = "${var.project_name}-private-db-rt"
+    Name = "${local.name_prefix}-db-private-rt"
   }
 }
 
-resource "aws_route_table_association" "db" {
+resource "aws_route_table_association" "db_private" {
   count = length(aws_subnet.db)
 
   subnet_id      = aws_subnet.db[count.index].id
-  route_table_id = aws_route_table.db.id
+  route_table_id = aws_route_table.db_private.id
 }

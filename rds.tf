@@ -1,14 +1,15 @@
 resource "aws_db_subnet_group" "main" {
-  name       = "${var.project_name}-db-subnet-group"
+  name       = "${local.name_prefix}-db-subnet-group"
   subnet_ids = aws_subnet.db[*].id
 
   tags = {
-    Name = "${var.project_name}-db-subnet-group"
+    Name = "${local.name_prefix}-db-subnet-group"
   }
 }
 
 resource "aws_db_instance" "main" {
-  identifier     = "${var.project_name}-db"
+  identifier = "${local.name_prefix}-mysql"
+
   engine         = "mysql"
   engine_version = var.db_engine_version
   instance_class = var.db_instance_class
@@ -19,25 +20,25 @@ resource "aws_db_instance" "main" {
 
   db_name  = var.db_name
   username = var.db_username
-  # RDS generates the master password and keeps it in AWS Secrets Manager,
-  # so no password is ever written in your .tf files or terraform.tfstate.
+
+  # AWS generates the password and keeps it in Secrets Manager
   manage_master_user_password = true
 
-  multi_az               = var.db_multi_az # standby replica in a second AZ
+  multi_az               = var.db_multi_az
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.db.id]
   publicly_accessible    = false
 
-  backup_retention_period    = 7
+  backup_retention_period    = var.db_backup_retention
   auto_minor_version_upgrade = true
-  copy_tags_to_snapshot      = true
+  apply_immediately          = true
 
-  deletion_protection       = var.db_deletion_protection
-  skip_final_snapshot       = var.db_skip_final_snapshot
-  final_snapshot_identifier = var.db_skip_final_snapshot ? null : "${var.project_name}-db-final"
+  # Learning setup: easy to destroy. Change both for production.
+  skip_final_snapshot = true
+  deletion_protection = false
 
   tags = {
-    Name = "${var.project_name}-db"
-    Tier = "database"
+    Name = "${local.name_prefix}-mysql"
+    Tier = "db"
   }
 }

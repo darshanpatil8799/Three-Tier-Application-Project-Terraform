@@ -1,21 +1,13 @@
-# ---------- Public (internet-facing) ALB security group ----------
+# Security group for the public (internet-facing) ALB
 resource "aws_security_group" "alb" {
-  name        = "${var.project_name}-alb-sg"
-  description = "Internet-facing ALB: HTTP/HTTPS from anywhere"
+  name        = "${local.name_prefix}-alb-sg"
+  description = "Allow HTTP from the internet to the public ALB"
   vpc_id      = aws_vpc.main.id
 
   ingress {
-    description = "HTTP from internet"
+    description = "HTTP from anywhere"
     from_port   = 80
     to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  ingress {
-    description = "HTTPS from internet"
-    from_port   = 443
-    to_port     = 443
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
@@ -29,14 +21,14 @@ resource "aws_security_group" "alb" {
   }
 
   tags = {
-    Name = "${var.project_name}-alb-sg"
+    Name = "${local.name_prefix}-alb-sg"
   }
 }
 
-# ---------- Internal ALB (between Presentation and Application tiers) ----------
+# Security group for the internal ALB (only the web tier may call it)
 resource "aws_security_group" "internal_alb" {
-  name        = "${var.project_name}-internal-alb-sg"
-  description = "Internal ALB: HTTP only from the web tier"
+  name        = "${local.name_prefix}-internal-alb-sg"
+  description = "Internal ALB - HTTP only from the web tier"
   vpc_id      = aws_vpc.main.id
 
   ingress {
@@ -56,6 +48,6 @@ resource "aws_security_group" "internal_alb" {
   }
 
   tags = {
-    Name = "${var.project_name}-internal-alb-sg"
+    Name = "${local.name_prefix}-internal-alb-sg"
   }
 }

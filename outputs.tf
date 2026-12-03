@@ -1,35 +1,37 @@
-output "alb_dns_name" {
-  description = "Open this in your browser (http://<value>)"
-  value       = aws_lb.web.dns_name
+output "website_url" {
+  description = "Open this URL in your browser (public ALB)"
+  value       = "http://${aws_lb.web.dns_name}"
 }
 
-output "internal_alb_dns_name" {
-  description = "Internal ALB in front of the application tier"
+output "app_tier_url" {
+  description = "App tier reached through the web tier"
+  value       = "http://${aws_lb.web.dns_name}/app/"
+}
+
+output "internal_app_alb_dns" {
+  description = "Internal ALB of the app tier (only reachable inside the VPC)"
   value       = aws_lb.app.dns_name
+}
+
+output "rds_endpoint" {
+  description = "RDS MySQL endpoint"
+  value       = aws_db_instance.main.address
+}
+
+output "rds_secret_arn" {
+  description = "Secrets Manager secret holding the DB master password"
+  value       = aws_db_instance.main.master_user_secret[0].secret_arn
+}
+
+output "website_bucket" {
+  description = "Private S3 bucket holding the website files"
+  value       = aws_s3_bucket.site.id
 }
 
 output "vpc_id" {
   value = aws_vpc.main.id
 }
 
-output "public_subnet_ids" {
-  value = aws_subnet.public[*].id
-}
-
-output "app_subnet_ids" {
-  value = aws_subnet.app[*].id
-}
-
-output "db_subnet_ids" {
-  value = aws_subnet.db[*].id
-}
-
-output "rds_endpoint" {
-  description = "MySQL endpoint (reachable only from the application tier)"
-  value       = aws_db_instance.main.endpoint
-}
-
-output "rds_master_secret_arn" {
-  description = "Secrets Manager secret that holds the generated DB master password"
-  value       = aws_db_instance.main.master_user_secret[0].secret_arn
+output "nat_gateway_public_ips" {
+  value = aws_eip.nat[*].public_ip
 }

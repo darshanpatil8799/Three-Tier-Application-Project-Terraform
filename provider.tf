@@ -10,14 +10,14 @@ terraform {
 }
 
 provider "aws" {
-  region  = var.aws_region
-  profile = var.aws_profile # null = use default credential chain
+  region = var.aws_region
 
   default_tags {
     tags = {
       Project     = var.project_name
       Environment = var.environment
       ManagedBy   = "Terraform"
+      Owner       = "Darshan Patil"
     }
   }
 }

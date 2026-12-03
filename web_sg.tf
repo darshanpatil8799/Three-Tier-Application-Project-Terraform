@@ -1,27 +1,23 @@
-# Presentation tier instances
+# Security group for the web tier instances
 resource "aws_security_group" "web" {
-  name        = "${var.project_name}-web-sg"
-  description = "Web tier: HTTP only from the public ALB, optional SSH from admin IP"
+  name        = "${local.name_prefix}-web-sg"
+  description = "Web tier - HTTP only from the ALB, SSH from admin IP"
   vpc_id      = aws_vpc.main.id
 
   ingress {
-    description     = "HTTP from public ALB"
+    description     = "HTTP from the public ALB"
     from_port       = 80
     to_port         = 80
     protocol        = "tcp"
     security_groups = [aws_security_group.alb.id]
   }
 
-  # SSH only if ssh_allowed_cidr is set (e.g. "203.0.113.10/32")
-  dynamic "ingress" {
-    for_each = var.ssh_allowed_cidr == "" ? [] : [var.ssh_allowed_cidr]
-    content {
-      description = "SSH from admin IP"
-      from_port   = 22
-      to_port     = 22
-      protocol    = "tcp"
-      cidr_blocks = [ingress.value]
-    }
+  ingress {
+    description = "SSH from admin IP"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = [var.ssh_cidr]
   }
 
   egress {
@@ -33,6 +29,6 @@ resource "aws_security_group" "web" {
   }
 
   tags = {
-    Name = "${var.project_name}-web-sg"
+    Name = "${local.name_prefix}-web-sg"
   }
 }

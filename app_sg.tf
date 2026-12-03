@@ -1,23 +1,15 @@
-# Application tier instances (private)
+# Security group for the app tier instances
 resource "aws_security_group" "app" {
-  name        = "${var.project_name}-app-sg"
-  description = "App tier: HTTP only from the internal ALB, SSH only from the web tier"
+  name        = "${local.name_prefix}-app-sg"
+  description = "App tier - traffic only from the internal ALB"
   vpc_id      = aws_vpc.main.id
 
   ingress {
-    description     = "HTTP from internal ALB"
-    from_port       = 80
-    to_port         = 80
+    description     = "App port from internal ALB"
+    from_port       = var.app_port
+    to_port         = var.app_port
     protocol        = "tcp"
     security_groups = [aws_security_group.internal_alb.id]
-  }
-
-  ingress {
-    description     = "SSH from web tier (jump host)"
-    from_port       = 22
-    to_port         = 22
-    protocol        = "tcp"
-    security_groups = [aws_security_group.web.id]
   }
 
   egress {
@@ -29,6 +21,6 @@ resource "aws_security_group" "app" {
   }
 
   tags = {
-    Name = "${var.project_name}-app-sg"
+    Name = "${local.name_prefix}-app-sg"
   }
 }
